@@ -30,6 +30,8 @@ module "waf" {
   rate_limit        = 1500
   blocked_countries = ["KP"]
 
+  log_retention_days = 30
+
   managed_rule_groups = [
     { name = "AWSManagedRulesCommonRuleSet", excluded_rules = ["SizeRestrictions_BODY"] },
     { name = "AWSManagedRulesKnownBadInputsRuleSet" },

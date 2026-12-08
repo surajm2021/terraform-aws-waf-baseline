@@ -20,3 +20,8 @@ output "ip_set_arns" {
     block = one(aws_wafv2_ip_set.block[*].arn)
   }
 }
+
+output "log_group_name" {
+  description = "CloudWatch log group receiving WAF logs (null when logging is off)."
+  value       = one(aws_cloudwatch_log_group.waf[*].name)
+}

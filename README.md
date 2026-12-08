@@ -1,5 +1,7 @@
 # terraform-aws-waf-baseline
 
+[![ci](https://github.com/surajm2021/terraform-aws-waf-baseline/actions/workflows/ci.yml/badge.svg)](https://github.com/surajm2021/terraform-aws-waf-baseline/actions/workflows/ci.yml)
+
 Terraform module for an AWS WAF (WAFv2) baseline: a web ACL with AWS managed rule groups that
 you can roll out safely in count mode, attached to your load balancers or API stages.
 
@@ -10,6 +12,7 @@ you can roll out safely in count mode, attached to your load balancers or API st
 | `aws_wafv2_web_acl` | Web ACL that allows by default and blocks what the managed groups match |
 | `aws_wafv2_web_acl_association` | One per ARN in `association_resource_arns` (REGIONAL scope only) |
 | `aws_wafv2_ip_set` | Allow and block lists, created only when you pass CIDRs |
+| `aws_cloudwatch_log_group` + logging configuration | Request logs in `aws-waf-logs-<name>`, with Authorization and Cookie headers redacted |
 
 Default managed rule groups:
 
@@ -72,6 +75,16 @@ Evaluated before the managed groups:
 
 Keep the allow list short: anything on it bypasses the managed protections too.
 
+### Logging
+
+Logging is on by default: requests go to the CloudWatch log group `aws-waf-logs-<name>`
+(90-day retention) with the `Authorization` and `Cookie` headers redacted, and the module adds
+the resource policy log delivery needs. Set `log_only_blocked = true` to keep only blocked and
+counted requests, or `enable_logging = false` to turn it off.
+
+[`docs/tuning.md`](docs/tuning.md) has Logs Insights queries for finding false positives and a
+step-by-step rollout from count mode to block.
+
 A complete example lives in [`examples/alb`](examples/alb).
 
 ## Inputs
@@ -88,6 +101,10 @@ A complete example lives in [`examples/alb`](examples/alb).
 | `rate_limit_count_only` | bool | `false` | Count instead of block while tuning |
 | `blocked_countries` | list(string) | `[]` | Two-letter country codes to block |
 | `association_resource_arns` | list(string) | `[]` | Regional resources to protect |
+| `enable_logging` | bool | `true` | Send request logs to CloudWatch Logs |
+| `log_retention_days` | number | `90` | Log group retention |
+| `log_kms_key_arn` | string | `null` | KMS key for the log group |
+| `log_only_blocked` | bool | `false` | Keep only BLOCK and COUNT requests |
 | `tags` | map(string) | `{}` | Tags for every resource |
 
 ## Outputs
@@ -98,6 +115,16 @@ A complete example lives in [`examples/alb`](examples/alb).
 | `web_acl_id` | Web ACL ID |
 | `web_acl_capacity` | WCUs used (default account limit 5,000) |
 | `ip_set_arns` | `allow` / `block` IP set ARNs (null when not created) |
+| `log_group_name` | WAF log group (null when logging is off) |
+
+## Development
+
+```bash
+terraform fmt -recursive
+cd examples/alb && terraform init -backend=false && terraform validate
+```
+
+CI runs the same checks on every push and pull request.
 
 ## License
 
