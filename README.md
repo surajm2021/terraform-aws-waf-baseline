@@ -1,0 +1,80 @@
+# terraform-aws-waf-baseline
+
+Terraform module for an AWS WAF (WAFv2) baseline: a web ACL with AWS managed rule groups that
+you can roll out safely in count mode, attached to your load balancers or API stages.
+
+## What it creates
+
+| Resource | Purpose |
+|----------|---------|
+| `aws_wafv2_web_acl` | Web ACL that allows by default and blocks what the managed groups match |
+| `aws_wafv2_web_acl_association` | One per ARN in `association_resource_arns` (REGIONAL scope only) |
+
+Default managed rule groups:
+
+| Group | Covers |
+|-------|--------|
+| `AWSManagedRulesCommonRuleSet` | OWASP-style protections: bad user agents, oversized bodies, common LFI/RFI and XSS patterns |
+| `AWSManagedRulesKnownBadInputsRuleSet` | Request patterns known to be exploits, e.g. Log4Shell, Java deserialization |
+| `AWSManagedRulesAmazonIpReputationList` | IPs Amazon threat intelligence flags as bots or attack sources |
+
+## Usage
+
+```hcl
+module "waf" {
+  source = "github.com/surajm2021/terraform-aws-waf-baseline"
+
+  name                      = "shop-web"
+  association_resource_arns = [aws_lb.shop.arn]
+}
+```
+
+### Rolling out without breaking traffic
+
+Turn a whole group to count mode, or only the rules that cause false positives:
+
+```hcl
+  managed_rule_groups = [
+    { name = "AWSManagedRulesCommonRuleSet", excluded_rules = ["SizeRestrictions_BODY"] },
+    { name = "AWSManagedRulesKnownBadInputsRuleSet" },
+    { name = "AWSManagedRulesAmazonIpReputationList" },
+    { name = "AWSManagedRulesSQLiRuleSet", count_only = true },
+  ]
+```
+
+Watch the group's CloudWatch metrics (`<name>-<group>`) and sampled requests for a week, then
+remove `count_only`. Groups are evaluated in list order, from priority 10 upwards; priorities 0-9
+are reserved for custom rules.
+
+### CloudFront
+
+Set `scope = "CLOUDFRONT"`, apply the module with a provider in `us-east-1`, and pass
+`web_acl_arn` to the distribution's `web_acl_id`. Associations are rejected for this scope.
+
+A complete example lives in [`examples/alb`](examples/alb).
+
+## Inputs
+
+| Name | Type | Default | Description |
+|------|------|---------|-------------|
+| `name` | string | | Web ACL name and metric prefix |
+| `scope` | string | `"REGIONAL"` | `REGIONAL` or `CLOUDFRONT` |
+| `managed_rule_groups` | list(object) | the three groups above | `name`, optional `count_only`, optional `excluded_rules` |
+| `association_resource_arns` | list(string) | `[]` | Regional resources to protect |
+| `tags` | map(string) | `{}` | Tags for every resource |
+
+## Outputs
+
+| Name | Description |
+|------|-------------|
+| `web_acl_arn` | Web ACL ARN |
+| `web_acl_id` | Web ACL ID |
+| `web_acl_capacity` | WCUs used (default account limit 5,000) |
+
+## License
+
+MIT
+
+---
+
+_Built by AI agent._
