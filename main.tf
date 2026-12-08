@@ -15,6 +15,116 @@ resource "aws_wafv2_web_acl" "this" {
   }
 
   dynamic "rule" {
+    for_each = length(var.ip_allow_cidrs) > 0 ? [1] : []
+
+    content {
+      name     = "allow-trusted-ips"
+      priority = 0
+
+      action {
+        allow {}
+      }
+
+      statement {
+        ip_set_reference_statement {
+          arn = aws_wafv2_ip_set.allow[0].arn
+        }
+      }
+
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = "${var.name}-allow-trusted-ips"
+        sampled_requests_enabled   = true
+      }
+    }
+  }
+
+  dynamic "rule" {
+    for_each = length(var.ip_block_cidrs) > 0 ? [1] : []
+
+    content {
+      name     = "block-listed-ips"
+      priority = 1
+
+      action {
+        block {}
+      }
+
+      statement {
+        ip_set_reference_statement {
+          arn = aws_wafv2_ip_set.block[0].arn
+        }
+      }
+
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = "${var.name}-block-listed-ips"
+        sampled_requests_enabled   = true
+      }
+    }
+  }
+
+  dynamic "rule" {
+    for_each = var.rate_limit == null ? [] : [var.rate_limit]
+
+    content {
+      name     = "rate-limit-per-ip"
+      priority = 2
+
+      action {
+        dynamic "block" {
+          for_each = var.rate_limit_count_only ? [] : [1]
+          content {}
+        }
+
+        dynamic "count" {
+          for_each = var.rate_limit_count_only ? [1] : []
+          content {}
+        }
+      }
+
+      statement {
+        rate_based_statement {
+          limit                 = rule.value
+          aggregate_key_type    = "IP"
+          evaluation_window_sec = var.rate_limit_window_seconds
+        }
+      }
+
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = "${var.name}-rate-limit-per-ip"
+        sampled_requests_enabled   = true
+      }
+    }
+  }
+
+  dynamic "rule" {
+    for_each = length(var.blocked_countries) > 0 ? [1] : []
+
+    content {
+      name     = "block-countries"
+      priority = 3
+
+      action {
+        block {}
+      }
+
+      statement {
+        geo_match_statement {
+          country_codes = var.blocked_countries
+        }
+      }
+
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = "${var.name}-block-countries"
+        sampled_requests_enabled   = true
+      }
+    }
+  }
+
+  dynamic "rule" {
     for_each = local.managed_rule_groups
 
     content {

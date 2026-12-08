@@ -9,6 +9,7 @@ you can roll out safely in count mode, attached to your load balancers or API st
 |----------|---------|
 | `aws_wafv2_web_acl` | Web ACL that allows by default and blocks what the managed groups match |
 | `aws_wafv2_web_acl_association` | One per ARN in `association_resource_arns` (REGIONAL scope only) |
+| `aws_wafv2_ip_set` | Allow and block lists, created only when you pass CIDRs |
 
 Default managed rule groups:
 
@@ -51,6 +52,26 @@ are reserved for custom rules.
 Set `scope = "CLOUDFRONT"`, apply the module with a provider in `us-east-1`, and pass
 `web_acl_arn` to the distribution's `web_acl_id`. Associations are rejected for this scope.
 
+### Custom rules
+
+Evaluated before the managed groups:
+
+| Priority | Rule | Enabled by |
+|----------|------|-----------|
+| 0 | Allow trusted IPs (skips all other rules) | `ip_allow_cidrs` |
+| 1 | Block listed IPs | `ip_block_cidrs` |
+| 2 | Per-IP rate limit (default 2,000 requests per 5 minutes) | `rate_limit` (set `null` to disable) |
+| 3 | Block countries | `blocked_countries` |
+
+```hcl
+  ip_block_cidrs        = ["198.51.100.7/32"]
+  rate_limit            = 1500
+  rate_limit_count_only = true   # measure first, then block
+  blocked_countries     = ["KP"]
+```
+
+Keep the allow list short: anything on it bypasses the managed protections too.
+
 A complete example lives in [`examples/alb`](examples/alb).
 
 ## Inputs
@@ -60,6 +81,12 @@ A complete example lives in [`examples/alb`](examples/alb).
 | `name` | string | | Web ACL name and metric prefix |
 | `scope` | string | `"REGIONAL"` | `REGIONAL` or `CLOUDFRONT` |
 | `managed_rule_groups` | list(object) | the three groups above | `name`, optional `count_only`, optional `excluded_rules` |
+| `ip_allow_cidrs` | list(string) | `[]` | IPv4 CIDRs that bypass all rules |
+| `ip_block_cidrs` | list(string) | `[]` | IPv4 CIDRs that are always blocked |
+| `rate_limit` | number | `2000` | Requests per IP per window before blocking; `null` disables |
+| `rate_limit_window_seconds` | number | `300` | 60, 120, 300 or 600 |
+| `rate_limit_count_only` | bool | `false` | Count instead of block while tuning |
+| `blocked_countries` | list(string) | `[]` | Two-letter country codes to block |
 | `association_resource_arns` | list(string) | `[]` | Regional resources to protect |
 | `tags` | map(string) | `{}` | Tags for every resource |
 
@@ -70,6 +97,7 @@ A complete example lives in [`examples/alb`](examples/alb).
 | `web_acl_arn` | Web ACL ARN |
 | `web_acl_id` | Web ACL ID |
 | `web_acl_capacity` | WCUs used (default account limit 5,000) |
+| `ip_set_arns` | `allow` / `block` IP set ARNs (null when not created) |
 
 ## License
 

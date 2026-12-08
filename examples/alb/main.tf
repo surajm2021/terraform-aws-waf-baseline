@@ -25,6 +25,11 @@ module "waf" {
   name                      = "shop-web"
   association_resource_arns = [var.alb_arn]
 
+  ip_allow_cidrs    = ["203.0.113.0/24"]
+  ip_block_cidrs    = ["198.51.100.7/32"]
+  rate_limit        = 1500
+  blocked_countries = ["KP"]
+
   managed_rule_groups = [
     { name = "AWSManagedRulesCommonRuleSet", excluded_rules = ["SizeRestrictions_BODY"] },
     { name = "AWSManagedRulesKnownBadInputsRuleSet" },

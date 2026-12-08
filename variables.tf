@@ -36,6 +36,67 @@ variable "managed_rule_groups" {
   ]
 }
 
+variable "ip_allow_cidrs" {
+  description = "IPv4 CIDRs that bypass every other rule (office ranges, uptime monitors). Use sparingly."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for c in var.ip_allow_cidrs : can(regex("^[0-9.]+/[0-9]+$", c)) && can(cidrhost(c, 0))])
+    error_message = "ip_allow_cidrs must be IPv4 CIDRs such as 203.0.113.0/24."
+  }
+}
+
+variable "ip_block_cidrs" {
+  description = "IPv4 CIDRs that are always blocked."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for c in var.ip_block_cidrs : can(regex("^[0-9.]+/[0-9]+$", c)) && can(cidrhost(c, 0))])
+    error_message = "ip_block_cidrs must be IPv4 CIDRs such as 198.51.100.7/32."
+  }
+}
+
+variable "rate_limit" {
+  description = "Maximum requests per client IP within the evaluation window before it is blocked. null disables the rule."
+  type        = number
+  default     = 2000
+
+  validation {
+    condition     = var.rate_limit == null || try(var.rate_limit >= 10 && var.rate_limit <= 2000000000, false)
+    error_message = "rate_limit must be between 10 and 2,000,000,000, or null."
+  }
+}
+
+variable "rate_limit_window_seconds" {
+  description = "Window the rate limit counts over: 60, 120, 300 or 600 seconds."
+  type        = number
+  default     = 300
+
+  validation {
+    condition     = contains([60, 120, 300, 600], var.rate_limit_window_seconds)
+    error_message = "rate_limit_window_seconds must be 60, 120, 300 or 600."
+  }
+}
+
+variable "rate_limit_count_only" {
+  description = "Count instead of block when an IP exceeds the rate limit, to tune the threshold first."
+  type        = bool
+  default     = false
+}
+
+variable "blocked_countries" {
+  description = "ISO 3166-1 alpha-2 country codes to block, e.g. [\"KP\"]. Empty disables the rule."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for c in var.blocked_countries : can(regex("^[A-Z]{2}$", c))])
+    error_message = "blocked_countries must be two-letter uppercase country codes."
+  }
+}
+
 variable "association_resource_arns" {
   description = "ARNs of regional resources (ALB, API Gateway stage, ...) to protect. Not used with CLOUDFRONT scope."
   type        = list(string)
