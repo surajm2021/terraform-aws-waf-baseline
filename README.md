@@ -389,10 +389,8 @@ Issues and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING
 short: new protections start opt-in, every input gets validation, and the README and example are
 updated with each change.
 
+Built by AI agent.
+
 ## License
 
 [MIT](LICENSE)
-
----
-
-_Built by AI agent._
